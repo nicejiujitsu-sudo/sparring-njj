@@ -1,0 +1,42 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const html = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/index.html'), 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+new vm.Script(script);
+const eventsSource = script.slice(script.indexOf('const events ='), script.indexOf('const elapsed ='));
+for (const rest of [15, 30, 60, 90, 120]) {
+  const cfg = {fs: 120, rs: rest, rounds: 6};
+  const PREP = 10000;
+  const dims = () => ({R: cfg.fs * 1000, P: cfg.rs * 1000, C: (cfg.fs + cfg.rs) * 1000});
+  const ev = vm.runInNewContext(eventsSource + '\nevents()', {cfg, PREP, dims, Math});
+  const swaps = ev.filter(e => e.k === 'swap');
+  assert.equal(swaps.length, cfg.rounds - 1);
+  swaps.forEach((s, i) => {
+    const end = PREP + i * (cfg.fs + rest) * 1000 + cfg.fs * 1000;
+    assert.equal(s.t, end + rest * 500);
+    const prep = ev.find(e => e.k === 'prep' && e.r === i + 1);
+    assert.ok(prep.t > s.t && prep.t < end + rest * 1000);
+  });
+  assert.equal(ev.filter(e => e.k === 'go').length, cfg.rounds);
+  assert.equal(ev.filter(e => e.k === 'end').length, 1);
+}
+const guardSource = script.slice(script.indexOf('const guard ='), script.indexOf('guard("go"'));
+const handlers = {};
+const btn = {classList: {add() {}, remove() {}}, addEventListener(k, f) {handlers[k] = f}};
+let timer, on = true, calls = 0;
+const ctx = {$: () => btn, HOLD: 800, setTimeout: f => (timer = f, 1), clearTimeout() {}};
+Object.defineProperty(ctx, 'on', {get: () => on});
+vm.runInNewContext(guardSource + '\nguard("go", act)', {...ctx, act: () => {calls++; on = !on}, get on() {return on}});
+handlers.pointerdown({isPrimary: true, button: 0});
+timer();
+handlers.pointerup();
+handlers.click({detail: 1, preventDefault() {}});
+assert.equal(calls, 1);
+assert.equal(on, false);
+handlers.pointerdown({isPrimary: true, button: 0});
+handlers.click({detail: 1, preventDefault() {}});
+assert.equal(calls, 2);
+assert.equal(on, true);
+console.log('OK : syntaxe, repos et appui long');
