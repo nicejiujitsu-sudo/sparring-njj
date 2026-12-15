@@ -311,10 +311,13 @@ const events = () => { const { R, P, C } = dims(), out = [{ t: 0, k: "prep", r: 
     if (R >= 60000) out.push({ t: e - 30000, k: "s30" });
     for (let d = Math.min(10, Math.floor(R / 1000) - 1); d >= 1; d--) out.push({ t: e - d * 1000, k: "tick" });
     out.push({ t: e, k: last ? "end" : "stop" });
-    // Repos court (moins de 25 s) : annonces resserrées juste après « Parou », pour laisser les 3 bips seuls à la fin
-    if (!last) { const short = P < 25000;
-      out.push({ t: short ? e + 2000 : e + P / 2, k: "swap" });
-      out.push({ t: short ? e + 5000 : Math.max(e + P / 2 + 4000, s + C - 10000), k: "prep", r: i + 1 }); }
+    // Le changement de partenaire intervient exactement à mi-repos.
+    if (!last) {
+      const halfway = e + P / 2;
+      out.push({ t: halfway, k: "swap" });
+      // Sur les repos courts, préparer le round après le changement de partenaire.
+      const prepAt = P < 25000 ? halfway + Math.min(2000, P / 8) : Math.max(halfway + 4000, s + C - 10000);
+      out.push({ t: prepAt, k: "prep", r: i + 1 }); }
   } return out.sort((a, b) => a.t - b.t); };
 
 const elapsed = () => on ? Date.now() - t0 : el;
@@ -386,12 +389,22 @@ const go = () => { audio(); const s = state();
 const skip = () => { audio(); const s = state(); if (!(s.mode === "run" || s.mode === "pause")) return; if (on) t0 -= s.left; else el += s.left; fire(); draw(); };
 
 // Verrou : pendant la séance, il faut maintenir un bouton 0,8 s
-const guard = (id, act) => { const btn = $(id); let timer = null;
+const guard = (id, act) => { const btn = $(id); let timer = null, held = false;
   const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove("holding"); };
-  btn.addEventListener("pointerdown", () => { if (!on) return; btn.classList.add("holding"); timer = setTimeout(() => { cancel(); act(); }, HOLD); });
+  btn.addEventListener("pointerdown", e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    held = false;
+    if (!on) return;
+    btn.classList.add("holding");
+    timer = setTimeout(() => { held = true; cancel(); act(); }, HOLD);
+  });
   ["pointerup", "pointerleave", "pointercancel"].forEach(t => btn.addEventListener(t, cancel));
   btn.addEventListener("contextmenu", e => e.preventDefault());
-  btn.addEventListener("click", () => { if (!on) act(); }); };
+  btn.addEventListener("click", e => {
+    if (held && e.detail !== 0) { held = false; e.preventDefault(); return; }
+    held = false;
+    if (!on) act();
+  }); };
 guard("go", go); guard("skip", skip); guard("reset", reset);
 $("lute").onclick = () => { audio(); sayT("lute"); };
 $("p-files").onchange = e => { tracks.forEach(t => URL.revokeObjectURL(t.url));
