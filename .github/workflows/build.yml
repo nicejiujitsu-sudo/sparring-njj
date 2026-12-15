@@ -1,57 +1,87 @@
-name: Construire l'APK Sparring NJJ
+name: Construire Sparring NJJ
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publier une release après compilation
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      - name: Tests du minuteur
+        run: node tests/timer.test.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
-      # SDK Android deja present sur le runner
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
-      # Clé de signature du club : créée une seule fois puis gardée dans le dépôt, pour que les mises à jour s'installent par-dessus
-      - name: Clé de signature
+      - name: Préparer la clé privée
+        env:
+          KEYSTORE_B64: ${{ secrets.NJJ_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.NJJ_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.NJJ_KEY_PASSWORD }}
         run: |
-          if [ ! -f app/njj-release.jks ]; then
-            keytool -genkeypair -keystore app/njj-release.jks -storepass njjsparring -keypass njjsparring -alias njj -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Nice Jiu Jitsu, O=Nice Jiu Jitsu, C=FR"
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add app/njj-release.jks
-            git commit -m "Clé de signature du club"
-            git push
-          fi
-
-      - name: Construire l'APK
+          set -eu
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD" || { echo "Secrets de signature manquants"; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/njj-release.jks"
+      - name: Construire la version signée
+        env:
+          NJJ_KEYSTORE_PATH: ${{ runner.temp }}/njj-release.jks
+          NJJ_STORE_PASSWORD: ${{ secrets.NJJ_STORE_PASSWORD }}
+          NJJ_KEY_PASSWORD: ${{ secrets.NJJ_KEY_PASSWORD }}
         run: gradle :app:assembleRelease --no-daemon
-
-      - name: Renommer
+      - name: Préparer l'APK
         run: cp app/build/outputs/apk/release/app-release.apk Sparring-NJJ.apk
-
+      - name: Vérifier l'APK (signature, voix, nom, version, SHA-256)
+        run: |
+          set -eu
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs Sparring-NJJ.apk | grep -E "Verified using|Signer #1 certificate (DN|SHA-256)"
+          VOIX=$(unzip -l Sparring-NJJ.apk | grep -c "assets/audio/.*\.mp3")
+          echo "Voix présentes : $VOIX"
+          test "$VOIX" -eq 33
+          "$BT/aapt2" dump badging Sparring-NJJ.apk | grep -E "^package:|^application-label:"
+          sha256sum Sparring-NJJ.apk | tee Sparring-NJJ.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: Sparring-NJJ
-          path: Sparring-NJJ.apk
+          path: |
+            Sparring-NJJ.apk
+            Sparring-NJJ.apk.sha256
+          if-no-files-found: error
+      - name: Effacer la copie temporaire de la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/njj-release.jks"
 
-      - name: Publier la version
-        uses: softprops/action-gh-release@v2
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sparring-NJJ
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
           name: Sparring NJJ v1.${{ github.run_number }}
-          body: "Télécharger **Sparring-NJJ.apk** ci-dessous, puis l'ouvrir sur le téléphone Android pour l'installer."
-          files: Sparring-NJJ.apk
+          files: |
+            Sparring-NJJ.apk
+            Sparring-NJJ.apk.sha256
+          fail_on_unmatched_files: true
