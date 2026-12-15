@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sparring JJB vocal</title>
+<meta name="claude:search" content="Minuteur de rounds pour le sparring de jiu-jitsu brésilien et de grappling, avec annonces vocales et signaux sonores de compétition. On choisit un préréglage ou on règle au quart de minute le temps de combat, le temps de repos et le nombre de rounds, avec un mode sparring positionnel qui tire au sort la position de départ. Une voix et des bips annoncent la préparation, le début et la fin de chaque round, le temps restant et le changement de partenaire, et l'écran entier change de couleur selon la phase, avec un chrono géant et un verrou anti-appui. Aussi appelé timer de combat, round timer ou chrono d'entraînement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0E0E10;--ink:#fff;--soft:#ffffffb8;--line:#ffffff45;--well:#ffffff12;--acc:#FF4A3D;--red:#E1251B}
+body[data-p=fight]{--bg:#0E0E10;--acc:#FF4A3D}
+body[data-p=last]{--bg:#E1251B;--ink:#fff;--soft:#ffffffd9;--line:#ffffff70;--well:#00000026;--acc:#fff}
+body[data-p=stop]{--bg:#8E140E;--soft:#ffffffd9;--acc:#fff}
+body[data-p=rest]{--bg:#F3F2EF;--ink:#111114;--soft:#111114b3;--line:#11111440;--well:#0000000f;--acc:#C81E15}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:6px;background:#E1251B;z-index:5}
+body[data-p=last]::before,body[data-p=stop]::before{background:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh;transition:background .4s}
+main{max-width:680px;margin:0 auto;padding:20px 16px 40px}
+h1,h2{margin:0;font-weight:600}
+button,a.btn{font:600 16px/1.1 "Instrument Sans",system-ui,sans-serif;min-height:44px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button:focus-visible,a.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-p="idle">
+<main>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:52px;height:52px;object-fit:contain}
+#crest{display:none;width:min(46vw,200px);height:auto;margin:18px auto 0}
+body[data-p=idle]:not(.running) #crest{display:block}
+body[data-p=idle] #go,body[data-p=fight] #go,body[data-p=rest] #go{background:var(--red);border-color:var(--red);color:#fff}
+body[data-p=last] #go,body[data-p=stop] #go{background:#fff;border-color:#fff;color:#C81E15}
+header h1{font:800 22px/1 "Sofia Sans Condensed",system-ui,sans-serif;letter-spacing:.01em}
+.brand img{width:40px;height:40px}
+body[data-p=idle]:not(.running) .brand img{display:none}
+#word{font:800 34px/1 "Sofia Sans Condensed",system-ui,sans-serif;margin-top:26px;color:var(--acc);text-transform:uppercase;letter-spacing:.01em}
+#sub{font-size:16px;color:var(--soft)}
+#pos{font-size:22px;font-weight:600;margin-top:4px}
+#pos:empty{display:none}
+#time{font:800 clamp(110px,38vw,240px)/.95 "Sofia Sans Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:6px 0 12px}
+.track{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s linear}
+body[data-p=last] .track i,body[data-p=stop] .track i{background:#fff}
+.belt{display:flex;height:22px;margin:18px 0 6px;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #ffffff40}
+.belt .body,.belt .tip{background:#111}.belt .body{flex:1}.belt .tip{width:44px}
+.belt .bar{display:flex;gap:5px;padding:0 5px;background:#C62828}
+.belt .bar i{width:9px;background:#ffffff40}.belt .bar i.done{background:#fff}.belt .bar i.now{background:#FFDDB8}
+#belttxt{font-size:14px;color:var(--soft)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+#go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;letter-spacing:.02em;text-transform:uppercase;flex:1 1 100%;min-height:64px;font-size:20px}
+.row button:not(#go){flex:1}
+.row #lute{flex:1 1 100%;min-height:56px;font-size:18px;border-width:2px}
+.hold{position:relative;overflow:hidden}
+.hold .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--acc);opacity:.45;pointer-events:none}
+.hold.holding .fill{width:100%;transition:width .8s linear}
+.hold .lbl{position:relative}
+#lockhint{font-size:14px;color:var(--soft);margin:8px 0 0;display:none}
+body.running #lockhint{display:block}
+body:not(.live) #skip,body:not(.live) #lute,body:not(.live) #reset{display:none}
+</style>
+<header><div class="brand"><img src="logo.png" alt=""><h1>Sparring JJB</h1></div><button id="opener" aria-label="Paramètres">⚙️ Paramètres</button></header>
+<img id="crest" src="logo.png" alt="Logo Nice Jiu Jitsu">
+
+<div id="word">Prêt</div>
+<div id="sub"></div>
+<div id="pos"></div>
+<div id="time">5:00</div>
+<div class="track"><i id="prog"></i></div>
+<div class="belt" aria-hidden="true"><div class="body"></div><div class="bar" id="bar"></div><div class="tip"></div></div>
+<div id="belttxt"></div>
+<div class="row">
+<button id="go" class="hold"><span class="fill"></span><span class="lbl">Démarrer</span></button>
+<button id="skip" class="hold"><span class="fill"></span><span class="lbl">Round suivant</span></button>
+<button id="reset" class="hold"><span class="fill"></span><span class="lbl">Remettre à zéro</span></button>
+<button id="lute">« Lute ! » (passivité)</button>
+</div>
+<p id="lockhint">🔒 Pause, Round suivant et Remise à zéro : maintenir 1 seconde. « Lute ! » et la musique : simple appui.</p>
+
+<style>
+.player{margin-top:16px;background:var(--well);border:1px solid var(--line);border-radius:20px;padding:16px}
+.pctl button:disabled{opacity:.4}
+.vol{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.8em;align-items:center;gap:10px;margin-top:10px;font-size:15px}
+.vol input{width:100%;accent-color:#E1251B;height:32px}.vol output{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.player .now{font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player .now b{color:var(--ink)}
+.pctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.pctl button{padding:0 6px}
+#p-play{background:var(--red);color:#fff;border-color:var(--red)}
+.pfile{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.pfile label{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font-weight:600;cursor:pointer}
+.pfile input{position:absolute;opacity:0;width:1px;height:1px}
+body.running .pfile{display:none}
+</style>
+<div class="player" id="player">
+<div class="now" style="font-weight:600;color:var(--ink)">🎵 Lecteur MP3 du téléphone</div>
+<div class="now" id="p-now">Aucun MP3 : touchez « Choisir mes musiques »</div>
+<div class="pctl">
+<button id="p-prev" aria-label="Morceau précédent">⏮</button>
+<button id="p-play" aria-label="Lecture ou pause">Lecture</button>
+<button id="p-next" aria-label="Morceau suivant">⏭</button>
+<button id="p-shuf" aria-pressed="false" aria-label="Lecture aléatoire">Aléatoire</button>
+</div>
+<div class="pfile">
+<label for="p-files">Choisir mes musiques</label><input id="p-files" type="file" accept="audio/*" multiple>
+<button id="p-rest" aria-pressed="false">Couper pendant le repos</button>
+</div>
+</div>
+<div class="player" id="vols">
+<div class="now" style="font-weight:600;color:var(--ink)">🔊 Volumes</div>
+<label class="vol"><span>Voix et bips</span><input type="range" id="v-voice" min="0" max="100" step="5"><output id="v-voice-o"></output></label>
+<label class="vol"><span>Musique (MP3)</span><input type="range" id="v-music" min="0" max="100" step="5"><output id="v-music-o"></output></label>
+<p class="note" id="v-note">YouTube Music, Spotify, Deezer : réglez leur volume avec les boutons du téléphone, et montez « Voix et bips » pour que les annonces passent par-dessus.</p>
+</div>
+<div class="player" id="musicq">
+<div class="now" id="m-title">Ma musique</div>
+<div class="music" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px"><a class="btn" id="m-open" target="_blank" rel="noopener" style="background:var(--ink);color:var(--bg);border-color:var(--ink)">Ouvrir</a><a class="btn" id="m-mix" target="_blank" rel="noopener">Mix sport</a></div>
+<div class="pctl" id="native" style="display:none;grid-template-columns:repeat(3,minmax(0,1fr))">
+<button id="n-prev" aria-label="Chanson précédente">⏮</button><button id="n-play" aria-label="Lecture ou pause" style="background:var(--red);color:#fff;border-color:var(--red)">⏯</button><button id="n-next" aria-label="Chanson suivante">⏭</button>
+</div>
+<p class="note" id="m-help">⏯ Pause et ⏭ chanson suivante : dans le volet des notifications (Android), le Centre de contrôle (iPhone) ou sur vos écouteurs. Le timer ne peut pas commander cette application.</p>
+</div>
+
+<style>
+#setup section{margin-top:30px}
+#setup h2{font-size:17px;margin-bottom:10px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:8px}
+.opts button{padding:0 6px;font-weight:400}
+button[aria-pressed=true]{background:var(--well);border:2px solid var(--ink);font-weight:600}
+.step{display:grid;grid-template-columns:76px 1fr 76px;gap:8px;align-items:center;margin-top:8px}
+.step output{text-align:center;font-size:20px;font-weight:600}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.presets button{flex-direction:column;gap:2px;border-radius:16px;padding:10px 12px;min-height:64px;align-items:flex-start;text-align:left}
+.presets button span{font-weight:400;font-size:14px;color:var(--soft)}
+.posopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.posopts button{font-weight:400}
+#postoggle{width:100%}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}
+.says{display:grid;gap:8px}
+.says div{display:flex;justify-content:space-between;gap:12px;background:var(--well);border-radius:14px;padding:12px 14px}
+.says b{text-align:right}
+.music{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body.running #setup{display:none}
+#settings{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:16px 16px 40px}
+#settings[hidden]{display:none}
+#settings section{margin-top:28px}#settings h2{font-size:17px;margin-bottom:10px}
+.sethead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.sethead h2{margin:0!important;font-size:20px!important}
+body.running #opener{visibility:hidden}
+#o-lang{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+@media (orientation:landscape) and (max-height:560px){main{max-width:none;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 28px;align-items:start}main>*{grid-column:1}#crest{display:none!important}#time{font-size:clamp(90px,42vh,300px)}.row,#lockhint,#player,#setup{grid-column:2}.row{grid-row:1/span 6;margin-top:0}}
+#o-plat{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+</style>
+<div id="setup">
+<section><h2>Préréglages</h2><div class="presets" id="presets"></div>
+<button id="save" style="margin-top:8px;width:100%">Enregistrer mes réglages comme « Mon réglage »</button></section>
+</div>
+<div id="settings" role="dialog" aria-modal="true" aria-label="Paramètres" hidden>
+<div class="sethead"><h2>⚙️ Paramètres</h2><button id="closeset">Fermer</button></div>
+<button id="test2" style="width:100%">Tester le son</button>
+<section><h2>Combat</h2><div class="opts" id="o-fight"></div>
+<div class="step"><button id="f-" aria-label="Combat moins 15 secondes">−15 s</button><output id="f-val"></output><button id="f+" aria-label="Combat plus 15 secondes">+15 s</button></div></section>
+<section><h2>Repos</h2><div class="opts" id="o-rest"></div>
+<div class="step"><button id="r-" aria-label="Repos moins 15 secondes">−15 s</button><output id="r-val"></output><button id="r+" aria-label="Repos plus 15 secondes">+15 s</button></div></section>
+<section><h2>Nombre de rounds</h2><div class="opts" id="o-rounds"></div></section>
+<section><h2>Sparring positionnel</h2>
+<button id="postoggle"></button>
+<div class="posopts" id="posopts"></div>
+<p class="note">Activé, la voix annonce une position tirée au sort pendant la préparation de chaque round, et elle s'affiche à l'écran. Touchez les positions pour choisir celles à inclure.</p>
+</section>
+<section><h2>Langue des annonces</h2><div class="opts" id="o-lang"></div>
+<p class="note">Mix : « Combate », « Parou », « Lute » en portugais comme en compétition, le reste en français.</p></section>
+<section><h2>Mes séances</h2><p class="note" id="hist" style="margin:0"></p></section>
+<section><h2>Annonces</h2>
+<div class="says">
+<div><span>Au démarrage et 10 s avant chaque round</span><b>« Préparez-vous » (+ position), puis 3 bips</b></div>
+<div><span>Début du round</span><b>Bip long + « Combate ! »</b></div>
+<div><span>Pendant le round</span><b>« 1 minute », « 30 secondes »</b></div>
+<div><span>10 dernières secondes</span><b>1 bip par seconde, écran orange</b></div>
+<div><span>Fin du round</span><b>Buzzer + « Parou ! »</b></div>
+<div><span>Moitié du repos</span><b>« Choisissez un nouveau partenaire »</b></div>
+<div><span>Pause / reprise (commandements de l'arbitre)</span><b>« Parou ! » / « Combate ! » ou « Reprise »</b></div>
+<div><span>Bouton passivité, pendant le combat</span><b>« Lute ! »</b></div>
+<div><span>Fin du dernier round</span><b>Buzzer + « Fin de la séance »</b></div>
+</div>
+<p class="note" id="voices"></p>
+<p class="note">Rien à installer : les voix sont dans la page. Pas de son ? Montez le volume média et coupez le mode silencieux.</p>
+<p class="note">Les bips sont muets si le bouton silencieux de l'iPhone est activé. Gardez cette page ouverte et l'écran allumé pendant la séance.</p>
+</section>
+<section><h2>Application de musique</h2><div class="opts" id="o-plat"></div>
+<p class="note">Le choix reste enregistré sur ce téléphone. Lancez la musique dans l'application, puis revenez sur le timer avant de démarrer. Lecture, pause et suivant : volet des notifications (Android), Centre de contrôle (iPhone) ou écouteurs. Le lecteur sous le chrono lit les MP3 du téléphone, baisse la musique pendant les annonces et peut la couper pendant le repos (fichiers à choisir de nouveau à chaque ouverture). Une page web ne peut pas commander Spotify, Deezer ou YouTube Music.</p></section>
+<button id="closeset2" style="width:100%;margin-top:24px">Fermer les paramètres</button>
+</div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const FIGHTS = [90, 120, 180, 300, 360, 480], RESTS = [15, 30, 60, 90, 120], ROUNDS = [3, 4, 6, 8, 10];
+const POSITIONS = ["Garde fermée", "Demi-garde", "Garde ouverte", "Montée", "Side control", "Dos", "Tortue", "Debout"];
+const PRESETS = [
+  { name: "Sparring classique", fs: 300, rs: 60, rounds: 6 },
+  { name: "Compétition", fs: 360, rs: 60, rounds: 4 },
+  { name: "Sparring positionnel", fs: 120, rs: 15, rounds: 6, pos: true },
+  { name: "Cours enfants", fs: 120, rs: 60, rounds: 3 },
+];
+const PREP = 10000, HOLD = 800;
+let cfg = { fs: 300, rs: 60, rounds: 6, pos: false, positions: POSITIONS.slice(0, 6) }, mine = null;
+try {
+  const old = JSON.parse(localStorage.getItem("sjjb-cfg") || "{}");
+  if (old.fight && !old.fs) old.fs = old.fight * 60; if (old.rest && !old.rs) old.rs = old.rest;
+  for (const k of ["fs", "rs", "rounds", "pos", "positions", "shuffle", "restMute", "plat", "lang", "vVol", "mVol"]) if (old[k] !== undefined) cfg[k] = old[k];
+  const m = JSON.parse(localStorage.getItem("sjjb-mine") || "null");
+  if (m) mine = { fs: m.fs || m.fight * 60, rs: m.rs || m.rest, rounds: m.rounds };
+} catch (e) {}
+let on = false, t0 = 0, el = 0, fired = -1, lock = null, ac = null, plan = [];
+
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const sayDur = s => s % 60 === 0 ? s / 60 + " min" : s < 60 ? s + " s" : mmss(s * 1000);
+const dims = () => { const R = cfg.fs * 1000, P = cfg.rs * 1000; return { R, P, C: R + P, total: PREP + cfg.rounds * R + (cfg.rounds - 1) * P }; };
+
+// --- Son : bips de compétition (Web Audio) ---
+const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) {} loadClips(); };
+// --- Voix enregistrées dans la page : elles passent par le même chemin audio que les bips, donc aussi par l'enceinte Bluetooth ---
+const CLIP_KEYS = ["prep", "go", "stop", "lute", "min1", "s30", "swap", "end"], CLIPS = {};
+let clipsLoading = false, clipEnd = 0, curClip = null;
+const loadClips = () => { if (clipsLoading || !ac) return; clipsLoading = true;
+  const names = [...CLIP_KEYS.flatMap(k => ["fr_" + k, "pt_" + k]), "fr_resume", ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => ["fr_pos" + i, "pt_pos" + i])];
+  names.forEach(n => fetch("audio/" + n + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej))).then(buf => { CLIPS[n] = buf; }).catch(() => {})); };
+let vout = null;
+const voiceOut = () => { if (vout) return vout; try { const c = ac.createDynamicsCompressor(); c.threshold.value = -24; c.knee.value = 0; c.ratio.value = 14; c.attack.value = 0.003; c.release.value = 0.15; c.connect(ac.destination); vout = c; } catch (e) { vout = ac.destination; } return vout; };
+const playClip = (name, queue) => { const buf = CLIPS[name]; if (!buf || !ac) return false;
+  try { if (!queue && curClip) { try { curClip.stop(); } catch (e) {} }
+    const t = Math.max(ac.currentTime + 0.02, queue ? clipEnd + 0.15 : 0), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = buf; g.gain.value = 2.8 * vv(); src.connect(g); g.connect(voiceOut()); src.start(t); curClip = src; clipEnd = t + buf.duration;
+    duck((clipEnd - ac.currentTime) * 1000 + 500); return true; } catch (e) { return false; } };
+const vv = () => (cfg.vVol ?? 100) / 100, mv = () => (cfg.mVol ?? 100) / 100;
+const tone = (freq, dur, type = "sine", vol = 0.9) => { if (!ac) return; vol = Math.max(0.0002, vol * vv()); duck(dur * 1000 + 600); try {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(voiceOut());
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.setValueAtTime(vol, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.02);
+} catch (e) {} };
+// --- Lecteur de musique de la page : vos fichiers audio, baissés pendant les annonces ---
+const music = new Audio(); music.preload = "auto";
+let tracks = [], ti = -1, mgain = null, msrc = null, duckT = null, restMuted = false;
+const route = () => { if (!ac || msrc) return; try { msrc = ac.createMediaElementSource(music); mgain = ac.createGain(); mgain.gain.value = mv(); msrc.connect(mgain); mgain.connect(ac.destination); } catch (e) {} };
+const duck = ms => { try { if (window.NJJ) NJJ.duck(Math.round(ms)); } catch (e) {} if (!mgain || music.paused) return; try { const t = ac.currentTime; mgain.gain.cancelScheduledValues(t); mgain.gain.setTargetAtTime(0.18 * mv(), t, 0.05);
+  clearTimeout(duckT); duckT = setTimeout(() => { try { mgain.gain.setTargetAtTime(mv(), ac.currentTime, 0.3); } catch (e) {} }, ms); } catch (e) {} };
+const drawPlayer = () => { const now = $("p-now"); now.textContent = "";
+  if (!tracks.length) now.textContent = "Aucun MP3 : touchez « Choisir mes musiques »";
+  else { now.append("♪ "); const b = document.createElement("b"); b.textContent = ti < 0 ? tracks.length + " morceaux prêts" : tracks[ti].name; now.append(b); if (ti >= 0) now.append(" · " + (ti + 1) + "/" + tracks.length); }
+  $("p-play").textContent = music.paused ? "Lecture" : "Pause"; ["p-prev", "p-play", "p-next"].forEach(id => $(id).disabled = !tracks.length);
+  $("p-shuf").setAttribute("aria-pressed", !!cfg.shuffle); $("p-rest").setAttribute("aria-pressed", !!cfg.restMute); };
+const loadTrack = i => { if (!tracks.length) return; ti = (i + tracks.length) % tracks.length; music.src = tracks[ti].url; music.play().catch(() => {}); drawPlayer(); };
+const nextTrack = () => { if (!tracks.length) return; if (cfg.shuffle && tracks.length > 1) { let j; do { j = Math.floor(Math.random() * tracks.length); } while (j === ti); loadTrack(j); } else loadTrack(ti + 1); };
+const prevTrack = () => { if (!tracks.length) return; if (music.currentTime > 3) { music.currentTime = 0; return; } loadTrack(ti - 1); };
+const musicPause = () => { if (!music.paused) { music.pause(); restMuted = true; } };
+const musicResume = () => { if (restMuted && ti >= 0) music.play().catch(() => {}); restMuted = false; };
+
+const SOUNDS = { beep: () => tone(880, 0.18), tick: () => tone(1046, 0.09, "square", 0.25), long: () => tone(1318, 0.7),
+  buzz: () => { tone(196, 1.1, "sawtooth", 0.35); tone(247, 1.1, "sawtooth", 0.25); } };
+
+// --- Voix : les meilleures voix installées (Premium / Améliorée d'abord) ---
+let voices = [];
+const loadVoices = () => { try { voices = speechSynthesis.getVoices(); } catch (e) {} showVoices(); };
+const score = v => (/premium/i.test(v.name) ? 3 : 0) + (/enhanced|amélior/i.test(v.name) ? 2 : 0) + (v.localService ? 0.5 : 0);
+const pick = lang => { const exact = voices.filter(v => v.lang && v.lang.replace("_", "-") === lang), near = voices.filter(v => v.lang && v.lang.startsWith(lang.slice(0, 2)));
+  return (exact.length ? exact : near).sort((a, b) => score(b) - score(a))[0]; };
+const showVoices = () => { const pt = pick("pt-BR"), fr = pick("fr-FR");
+  $("voices").textContent = "Les annonces sont enregistrées dans la page : elles sortent sur le même haut-parleur que les bips, enceinte Bluetooth comprise. Voix de secours du téléphone si un son manque : " + (pt ? pt.name : "portugais par défaut") + " / " + (fr ? fr.name : "français par défaut") + "."; };
+const speak = (text, lang, queue) => { try {
+  if (!queue) speechSynthesis.cancel(); duck(queue ? 4500 : 2600);
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang; const v = pick(lang); if (v) u.voice = v;
+  u.rate = lang === "pt-BR" ? 0.95 : 1; u.pitch = lang === "pt-BR" ? 0.9 : 1; u.volume = 1; speechSynthesis.speak(u);
+} catch (e) {} };
+const PT = "pt-BR", FR = "fr-FR";
+// Langue des annonces : mix (commandements en portugais, consignes en français), tout portugais ou tout français
+const TXT = { prep: ["Préparez-vous", "Prepare-se"], go: ["Combattez !", "Combate!"], stop: ["Stop !", "Parou!"], lute: ["Lutez !", "Lute!"],
+  min1: ["1 minute", "Um minuto"], s30: ["30 secondes", "Trinta segundos"], swap: ["Choisissez un nouveau partenaire", "Troquem de parceiro"], end: ["Fin de la séance", "Fim do treino"], pos: ["Position : ", "Posição: "] };
+const CMD = ["go", "stop", "lute"];
+const T = k => { const m = cfg.lang || "mix", pt = m === "pt" || (m === "mix" && CMD.includes(k)); return [TXT[k][pt ? 1 : 0], pt ? PT : FR]; };
+// Joue le son enregistré ; s'il n'est pas encore chargé, attend jusqu'à 3 s avant la voix de secours du téléphone
+const clipOr = (name, queue, fallback, tries = 0) => { if (playClip(name, queue)) return; if (tries < 15) { audio(); setTimeout(() => clipOr(name, queue, fallback, tries + 1), 200); } else fallback(); };
+const sayT = (k, queue) => { const [text, lang] = T(k); clipOr((lang === PT ? "pt_" : "fr_") + k, queue, () => speak(text, lang, queue)); };
+const sayPos = name => { const [t, l] = T("pos"), i = POSITIONS.indexOf(name); if (i < 0) return speak(t + name, l, true); setTimeout(() => clipOr((l === PT ? "pt_pos" : "fr_pos") + i, true, () => speak(t + name, l, true)), 50); };
+const sayResume = () => clipOr("fr_resume", false, () => speak("Reprise", FR));
+const CUES = {
+  prep: ev => { sayT("prep"); if (cfg.pos && plan[ev.r]) sayPos(plan[ev.r]); },
+  beep: SOUNDS.beep, tick: SOUNDS.tick,
+  go: () => { musicResume(); SOUNDS.long(); setTimeout(() => sayT("go"), 250); },
+  min1: () => sayT("min1"), s30: () => sayT("s30"),
+  stop: () => { SOUNDS.buzz(); setTimeout(() => sayT("stop"), 300); if (cfg.restMute) setTimeout(musicPause, 2500); },
+  swap: () => sayT("swap"),
+  end: () => { SOUNDS.buzz(); logSession(); setTimeout(() => { sayT("stop"); sayT("end", true); }, 300); },
+};
+
+// --- Positions tirées au sort, sans la même deux fois de suite ---
+const makePlan = () => { const list = cfg.positions.length ? cfg.positions : POSITIONS; plan = [];
+  for (let i = 0; i < cfg.rounds; i++) { let p, n = 0; do { p = list[Math.floor(Math.random() * list.length)]; } while (list.length > 1 && p === plan[i - 1] && ++n < 20); plan.push(p); } };
+
+// --- Déroulé de la séance ---
+const events = () => { const { R, P, C } = dims(), out = [{ t: 0, k: "prep", r: 0 }];
+  const count = s => { for (const d of [3, 2, 1]) out.push({ t: s - d * 1000, k: "beep" }); };
+  for (let i = 0; i < cfg.rounds; i++) {
+    const s = PREP + i * C, e = s + R, last = i === cfg.rounds - 1;
+    count(s); out.push({ t: s, k: "go" });
+    if (R >= 120000) out.push({ t: e - 60000, k: "min1" });
+    if (R >= 60000) out.push({ t: e - 30000, k: "s30" });
+    for (let d = Math.min(10, Math.floor(R / 1000) - 1); d >= 1; d--) out.push({ t: e - d * 1000, k: "tick" });
+    out.push({ t: e, k: last ? "end" : "stop" });
+    // Repos court (moins de 25 s) : annonces resserrées juste après « Parou », pour laisser les 3 bips seuls à la fin
+    if (!last) { const short = P < 25000;
+      out.push({ t: short ? e + 2000 : e + P / 2, k: "swap" });
+      out.push({ t: short ? e + 5000 : Math.max(e + P / 2 + 4000, s + C - 10000), k: "prep", r: i + 1 }); }
+  } return out.sort((a, b) => a.t - b.t); };
+
+const elapsed = () => on ? Date.now() - t0 : el;
+const state = () => { const { R, P, C, total } = dims(); let e = elapsed();
+  if (!on && !el) return { mode: "idle", round: 1, fight: true, left: R, len: R, done: 0 };
+  if (e >= total) return { mode: "done", round: cfg.rounds, fight: false, left: 0, len: R, done: cfg.rounds };
+  const mode = on ? "run" : "pause";
+  if (e < PREP) return { mode, prep: true, round: 1, fight: false, left: PREP - e, len: PREP, done: 0 };
+  e -= PREP; const k = Math.floor(e / C), inC = e - k * C, fight = inC < R, left = (fight ? R : C) - inC;
+  return { mode, round: k + 1, fight, left, len: fight ? R : P, done: fight ? k : k + 1, sinceStop: fight ? 0 : inC - R }; };
+
+const fire = () => { if (!on) return; const e = elapsed(), ev = events(); let last = -1;
+  for (let i = fired + 1; i < ev.length && ev[i].t <= e; i++) last = i;
+  if (last < 0) return; fired = last; const x = ev[last];
+  if (e - x.t < 900 || ["go", "stop", "end", "prep"].includes(x.k) && e - x.t < 2500) CUES[x.k](x); };
+
+// --- Réglages ---
+const save = () => { try { localStorage.setItem("sjjb-cfg", JSON.stringify(cfg)); } catch (x) {} };
+const keep = () => { save(); reset(); drawSetup(); };
+const opts = (id, list, key, label) => { $(id).innerHTML = list.map(v => `<button data-v="${v}" aria-pressed="${cfg[key] === v}">${label(v)}</button>`).join("");
+  $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; cfg[key] = +b.dataset.v; keep(); }; };
+const same = p => p && p.fs === cfg.fs && p.rs === cfg.rs && p.rounds === cfg.rounds;
+const drawSetup = () => {
+  const list = mine ? [...PRESETS, { name: "Mon réglage", ...mine }] : PRESETS;
+  $("presets").innerHTML = list.map((p, i) => `<button data-i="${i}" aria-pressed="${same(p) && (!p.pos || cfg.pos)}">${p.name}<span>${p.rounds} × ${sayDur(p.fs)} · repos ${sayDur(p.rs)}${p.pos ? " · positions" : ""}</span></button>`).join("");
+  $("presets").onclick = e => { const b = e.target.closest("button"); if (!b) return; const p = list[+b.dataset.i]; Object.assign(cfg, { fs: p.fs, rs: p.rs, rounds: p.rounds, pos: !!p.pos }); keep(); };
+  opts("o-fight", FIGHTS, "fs", sayDur); opts("o-rest", RESTS, "rs", sayDur); opts("o-rounds", ROUNDS, "rounds", String);
+  $("f-val").textContent = sayDur(cfg.fs); $("r-val").textContent = sayDur(cfg.rs);
+  $("postoggle").textContent = "Sparring positionnel : " + (cfg.pos ? "activé" : "désactivé"); $("postoggle").setAttribute("aria-pressed", cfg.pos);
+  $("posopts").innerHTML = POSITIONS.map(p => `<button data-p="${p}" aria-pressed="${cfg.positions.includes(p)}">${p}</button>`).join("");
+  $("posopts").style.opacity = cfg.pos ? 1 : .55;
+};
+const stepper = (id, key, d, lo, hi) => $(id).onclick = () => { cfg[key] = Math.min(hi, Math.max(lo, cfg[key] + d)); keep(); };
+stepper("f-", "fs", -15, 30, 1200); stepper("f+", "fs", 15, 30, 1200); stepper("r-", "rs", -15, 15, 600); stepper("r+", "rs", 15, 15, 600);
+$("postoggle").onclick = () => { cfg.pos = !cfg.pos; keep(); };
+$("posopts").onclick = e => { const b = e.target.closest("button"); if (!b) return; const p = b.dataset.p;
+  cfg.positions = cfg.positions.includes(p) ? (cfg.positions.length > 1 ? cfg.positions.filter(x => x !== p) : cfg.positions) : POSITIONS.filter(x => x === p || cfg.positions.includes(x));
+  cfg.pos = true; keep(); };
+$("save").onclick = () => { mine = { fs: cfg.fs, rs: cfg.rs, rounds: cfg.rounds }; try { localStorage.setItem("sjjb-mine", JSON.stringify(mine)); } catch (e) {} drawSetup(); };
+
+// --- Affichage ---
+const label = (id, t) => { $(id).querySelector(".lbl").textContent = t; };
+const draw = () => { const s = state(), b = document.body;
+  const p = s.mode === "idle" || s.mode === "done" || s.prep ? "idle" : s.fight ? (s.left <= 10000 ? "last" : "fight") : (s.sinceStop < 3000 ? "stop" : "rest");
+  b.dataset.p = s.mode === "pause" && p !== "idle" ? (s.fight ? "fight" : "rest") : p;
+  b.classList.toggle("running", s.mode === "run"); b.classList.toggle("live", s.mode === "run" || s.mode === "pause");
+  $("word").textContent = { idle: "Prêt", done: "Séance finie", pause: "En pause", run: s.prep ? "Préparez-vous" : s.fight ? "Combat" : "Repos" }[s.mode];
+  $("sub").textContent = s.mode === "idle" ? cfg.rounds + " rounds de " + sayDur(cfg.fs) + " · repos " + sayDur(cfg.rs) : s.mode === "done" ? cfg.rounds + " rounds faits" : "Round " + s.round + " sur " + cfg.rounds;
+  const nextR = s.fight || s.prep ? s.round - 1 : s.round;
+  $("pos").textContent = cfg.pos && (s.mode === "run" || s.mode === "pause") && plan[nextR] ? (s.fight || s.prep ? "Position : " : "Prochaine position : ") + plan[nextR] : "";
+  $("time").textContent = s.mode === "done" ? cfg.rounds + "/" + cfg.rounds : mmss(s.left);
+  $("prog").style.width = (s.mode === "done" ? 100 : s.mode === "idle" ? 0 : (1 - s.left / s.len) * 100) + "%";
+  $("bar").innerHTML = Array.from({ length: cfg.rounds }, (_, i) => `<i class="${i < s.done ? "done" : i === s.round - 1 && s.fight && s.mode !== "idle" && !s.prep ? "now" : ""}"></i>`).join("");
+  $("belttxt").textContent = s.done + (s.done > 1 ? " rounds faits" : " round fait") + " sur " + cfg.rounds;
+  label("go", s.mode === "run" ? "Maintenir pour Pause" : { idle: "Démarrer", pause: "Reprendre", done: "Relancer" }[s.mode]);
+  $("skip").disabled = !(s.mode === "run" || s.mode === "pause"); $("skip").style.opacity = $("skip").disabled ? .4 : 1;
+  $("lute").disabled = !(s.mode === "run" && s.fight && !s.prep); $("lute").style.opacity = $("lute").disabled ? .4 : 1;
+};
+
+const wake = async () => { try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} };
+const reset = () => { on = false; el = 0; t0 = 0; fired = -1; try { speechSynthesis.cancel(); } catch (e) {} draw(); };
+
+const go = () => { audio(); const s = state();
+  if (s.mode === "idle" || s.mode === "done") { el = 0; fired = -1; makePlan(); t0 = Date.now(); on = true; wake(); fire(); }
+  else if (on) { el = Date.now() - t0; on = false; sayT("stop"); }
+  else { t0 = Date.now() - el; on = true; wake(); const n = state();
+    if (n.fight) { SOUNDS.long(); setTimeout(() => sayT("go"), 250); } else sayResume(); }
+  draw(); };
+const skip = () => { audio(); const s = state(); if (!(s.mode === "run" || s.mode === "pause")) return; if (on) t0 -= s.left; else el += s.left; fire(); draw(); };
+
+// Verrou : pendant la séance, il faut maintenir un bouton 0,8 s
+const guard = (id, act) => { const btn = $(id); let timer = null;
+  const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove("holding"); };
+  btn.addEventListener("pointerdown", () => { if (!on) return; btn.classList.add("holding"); timer = setTimeout(() => { cancel(); act(); }, HOLD); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(t => btn.addEventListener(t, cancel));
+  btn.addEventListener("contextmenu", e => e.preventDefault());
+  btn.addEventListener("click", () => { if (!on) act(); }); };
+guard("go", go); guard("skip", skip); guard("reset", reset);
+$("lute").onclick = () => { audio(); sayT("lute"); };
+$("p-files").onchange = e => { tracks.forEach(t => URL.revokeObjectURL(t.url));
+  tracks = [...e.target.files].map(f => ({ name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f) })); ti = -1; music.pause(); drawPlayer(); };
+$("p-play").onclick = () => { audio(); route(); if (!tracks.length) { $("p-now").textContent = "Touchez d'abord « Choisir mes musiques » pour ajouter vos MP3"; return; }
+  if (music.paused) { restMuted = false; if (ti < 0) { if (cfg.shuffle) nextTrack(); else loadTrack(0); } else music.play().catch(() => {}); } else { music.pause(); restMuted = false; } };
+$("p-next").onclick = () => { audio(); route(); restMuted = false; nextTrack(); };
+$("p-prev").onclick = () => { audio(); route(); restMuted = false; prevTrack(); };
+$("p-shuf").onclick = () => { cfg.shuffle = !cfg.shuffle; save(); drawPlayer(); };
+$("p-rest").onclick = () => { cfg.restMute = !cfg.restMute; save(); drawPlayer(); };
+music.onended = nextTrack; music.onplay = drawPlayer; music.onpause = drawPlayer;
+drawPlayer();
+
+// --- Langue des annonces ---
+const LANGS = { mix: "Mix FR + PT", pt: "Tout portugais", fr: "Tout français" };
+const drawLang = () => { const k = LANGS[cfg.lang] ? cfg.lang : "mix"; $("o-lang").innerHTML = Object.entries(LANGS).map(([id, n]) => `<button data-l="${id}" aria-pressed="${id === k}">${n}</button>`).join(""); };
+$("o-lang").onclick = e => { const b = e.target.closest("button"); if (!b) return; cfg.lang = b.dataset.l; save(); drawLang(); };
+drawLang();
+// --- Historique des séances terminées (sur ce téléphone seulement) ---
+function logSession() { try { const h = JSON.parse(localStorage.getItem("sjjb-hist") || "[]"); h.push({ at: Date.now(), min: Math.round(cfg.rounds * cfg.fs / 60) }); localStorage.setItem("sjjb-hist", JSON.stringify(h.slice(-200))); } catch (e) {} drawHist(); }
+function drawHist() { let h = []; try { h = JSON.parse(localStorage.getItem("sjjb-hist") || "[]"); } catch (e) {}
+  const week = h.filter(x => Date.now() - x.at < 7 * 86400000), wm = week.reduce((a, x) => a + x.min, 0), tm = h.reduce((a, x) => a + x.min, 0);
+  $("hist").textContent = h.length ? "7 derniers jours : " + week.length + " séance" + (week.length > 1 ? "s" : "") + " · " + wm + " min de combat. Au total : " + h.length + " séance" + (h.length > 1 ? "s" : "") + " · " + tm + " min." : "Aucune séance terminée pour l'instant : la première s'affichera ici."; }
+drawHist();
+// --- Plateforme de musique de chacun : le choix reste sur le téléphone ---
+const PLATS = {
+  yt: { name: "YouTube Music", open: "https://music.youtube.com/", mix: "https://music.youtube.com/search?q=workout+motivation" },
+  spotify: { name: "Spotify", open: "https://open.spotify.com/", mix: "https://open.spotify.com/search/workout%20motivation" },
+  deezer: { name: "Deezer", open: "https://www.deezer.com/", mix: "https://www.deezer.com/search/workout%20motivation" },
+  apple: { name: "Apple Music", open: "https://music.apple.com/", mix: "https://music.apple.com/search?term=workout%20motivation" },
+  files: { name: "Mes fichiers" },
+};
+const drawPlat = () => { const k = PLATS[cfg.plat] ? cfg.plat : "yt", p = PLATS[k];
+  $("o-plat").innerHTML = Object.entries(PLATS).map(([id, x]) => `<button data-p="${id}" aria-pressed="${id === k}">${x.name}</button>`).join("");
+  const links = !!p.open; $("m-open").style.display = $("m-mix").style.display = links ? "" : "none";
+  $("m-title").textContent = "Ma musique · " + p.name;
+  if (links) { $("m-open").href = p.open; $("m-open").textContent = "Ouvrir " + p.name; $("m-mix").href = p.mix; }
+  $("musicq").style.display = k === "files" ? "none" : ""; };
+$("o-plat").onclick = e => { const b = e.target.closest("button"); if (!b) return; cfg.plat = b.dataset.p; save(); drawPlat(); };
+drawPlat();
+// --- Volumes : voix et bips / musique MP3, gardés sur ce téléphone ---
+const drawVol = () => { $("v-voice").value = cfg.vVol ?? 100; $("v-music").value = cfg.mVol ?? 100; $("v-voice-o").textContent = (cfg.vVol ?? 100) + " %"; $("v-music-o").textContent = (cfg.mVol ?? 100) + " %"; };
+$("v-voice").oninput = e => { cfg.vVol = +e.target.value; save(); drawVol(); };
+$("v-voice").onchange = () => { audio(); CUES.go(); };
+$("v-music").oninput = e => { cfg.mVol = +e.target.value; save(); drawVol(); try { if (mgain) mgain.gain.setTargetAtTime(mv(), ac.currentTime, 0.05); } catch (x) {} };
+drawVol();
+// --- Application Android : vrais boutons pour YouTube Music, Spotify, Deezer, et volume de la musique ---
+if (window.NJJ) {
+  $("native").style.display = "grid"; $("m-help").textContent = "Ces boutons commandent l'application de musique en cours (YouTube Music, Spotify, Deezer…). Les annonces baissent la musique automatiquement.";
+  $("v-note").textContent = "« Volume général » règle le son du téléphone (musique et annonces). « Voix et bips » renforce les annonces, et la musique baisse toute seule pendant qu'elles passent.";
+  document.querySelector("#vols label:nth-of-type(2) span").textContent = "Volume général";
+  try { cfg.mVol = NJJ.getMusicVolume(); drawVol(); } catch (e) {}
+  $("n-prev").onclick = () => NJJ.media("prev"); $("n-play").onclick = () => NJJ.media("playpause"); $("n-next").onclick = () => NJJ.media("next");
+  $("v-music").addEventListener("input", e => { try { NJJ.setMusicVolume(+e.target.value); } catch (x) {} });
+}
+// --- Panneau Paramètres ---
+const openSet = () => { $("settings").hidden = false; $("settings").scrollTop = 0; document.body.style.overflow = "hidden"; };
+const closeSet = () => { $("settings").hidden = true; document.body.style.overflow = ""; };
+$("opener").onclick = openSet; $("closeset").onclick = closeSet; $("closeset2").onclick = closeSet;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSet(); });
+
+$("test2").onclick = () => { audio(); const seq = [["prep", 0], ["beep", 1800], ["beep", 2800], ["beep", 3800], ["go", 4800], ["s30", 6800], ["tick", 8600], ["tick", 9600], ["stop", 10600], ["swap", 12600]];
+  seq.forEach(([k, d]) => setTimeout(() => CUES[k]({}), d)); };
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && on) { wake(); audio(); } });
+try { speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {}
+
+loadVoices(); drawSetup(); draw();
+try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} loadClips();
+setInterval(() => { if (on) { fire(); draw(); if (state().mode === "done") { el = elapsed(); on = false; draw(); } } }, 100);
+}
+</script>
+</body>
+</html>
