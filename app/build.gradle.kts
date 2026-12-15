@@ -14,20 +14,23 @@ android {
         versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
-    // Même clé à chaque version : les mises à jour s'installent par-dessus l'ancienne application
-    signingConfigs {
-        create("club") {
-            storeFile = file("njj-release.jks")
-            storePassword = "njjsparring"
-            keyAlias = "njj"
-            keyPassword = "njjsparring"
+    val signingPath = System.getenv("NJJ_KEYSTORE_PATH")
+    val signingPassword = System.getenv("NJJ_STORE_PASSWORD")
+    val signingKeyPassword = System.getenv("NJJ_KEY_PASSWORD")
+    if (signingPath != null && signingPassword != null && signingKeyPassword != null) {
+        signingConfigs {
+            create("club") {
+                storeFile = file(signingPath)
+                storePassword = signingPassword
+                keyAlias = "njj"
+                keyPassword = signingKeyPassword
+            }
         }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("club")
+        buildTypes {
+            release {
+                isMinifyEnabled = false
+                signingConfig = signingConfigs.getByName("club")
+            }
         }
     }
 
